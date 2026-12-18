@@ -16,6 +16,11 @@ test("the contract's response shape parses", () => {
   const today = { ...fixture.today, staff_rejected: 1, cancelled: 2 };
   assert.deepEqual(chatbotDashboardSchema.parse({ ...fixture, today }).today, today);
   assert.equal(parsed.today.staff_rejected, undefined);
+  // and who the open ones wait on, with the office's ids
+  const totals = { ...fixture.totals, open_deciding: 1, open_approved: 2, open_student: 0 };
+  const newer = chatbotDashboardSchema.parse({ ...fixture, totals, deciding_ids: [42] });
+  assert.deepEqual([newer.totals.open_deciding, newer.totals.open_approved, newer.deciding_ids], [1, 2, [42]]);
+  assert.equal(parsed.deciding_ids, undefined);
 });
 
 test("accepts an explicit AI resolution breakdown without treating auto decisions as AI", () => {

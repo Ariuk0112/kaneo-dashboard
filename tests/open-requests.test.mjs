@@ -81,7 +81,7 @@ test("due later today is not overdue, one minute past due is", () => {
 
 test("empty backlog gives total 0, overdue 0, no rows", () => {
   const board = openBoard([], null, NOW);
-  assert.deepEqual(board, { total: 0, overdue: 0, rows: [], unlisted: 0 });
+  assert.deepEqual(board, { total: 0, overdue: 0, rows: [], unlisted: 0, waiting: null });
 });
 
 test("leaves out resolved and rejected requests from rows and total", () => {
@@ -206,19 +206,64 @@ test("unlisted is negative when Kaneo has more open chatbot cards than the API",
 test("open total excludes the test cards the dashboard hid", () => {
   // 21 open in the API, one of them a test card the dashboard hides: 20 real, 18 listed, 2 without a card.
   const cards = Array.from({ length: 18 }, (_, i) => card(i + 1, 100 + i));
-  const board = openBoard([], bot({ open: 21, overdue_open: 0 }), NOW, cards, 1);
+  const board = openBoard([], bot({ open: 21, overdue_open: 0 }), NOW, cards, [901]);
   assert.equal(board.total, 20);
   assert.equal(board.unlisted, 2);
   assert.equal(unlistedText(board.unlisted), "Чатботын 2 хүсэлт жагсаалтад ороогүй (Kaneo-д карт алга)");
   // without the chatbot API the test cards are already left out of the counted cards
-  assert.equal(openBoard([req(1)], null, NOW, [], 3).total, 1);
+  assert.equal(openBoard([req(1)], null, NOW, [], [901, 902, 903]).total, 1);
 });
 
 test("rejects an open total below the rows listed", () => {
   const cards = Array.from({ length: 4 }, (_, i) => card(i + 1, 100 + i));
-  const board = openBoard([], bot({ open: 5, overdue_open: 0 }), NOW, cards, 3); // 5 − 3 = 2 < 4 rows
+  const board = openBoard([], bot({ open: 5, overdue_open: 0 }), NOW, cards, [901, 902, 903]); // 5 − 3 = 2 < 4 rows
   assert.equal(board.total, 4);
   assert.equal(board.unlisted, 0);
+});
+
+// ---- only what the office has to decide (API `deciding_ids`, 2026-12-18) ----
+/** Prod 12-18 in small: open 7 = 3 the office decides + 2 approved (InfoSys) + 2 waiting on the student. */
+const split = (over = {}, lateList = []) => ({
+  ...bot({ open: 7, open_deciding: 3, open_approved: 2, open_student: 2, overdue_open: lateList.length, ...over }, lateList),
+  deciding_ids: [101, 102, 103],
+});
+
+test("Шийдвэрлээгүй counts and lists only the office's requests; the rest are two side figures", () => {
+  const cards = [
+    card(1, 101), card(2, 102), // the office's, with cards
+    card(3, 201, { status: "Шалгаж байна" }), card(4, 202, { status: "Шалгаж байна" }), // approved, InfoSys writing
+    card(5, 301, { status: "Нэмэлт мэдээлэл хүлээж байна" }), // waiting on the student
+  ];
+  const board = openBoard([], split(), NOW, cards);
+  assert.equal(board.total, 3);
+  assert.deepEqual(board.rows.map((r) => r.number), [1, 2]);
+  assert.equal(board.unlisted, 1); // 103 has no open card
+  assert.equal(unlistedText(board.unlisted), "Чатботын 1 хүсэлт жагсаалтад ороогүй (Kaneo-д карт алга)");
+  assert.deepEqual(board.waiting, { approved: 2, student: 2 });
+});
+
+test("rejects listing approved or student-side cards as undecided (an older backend lists every open card)", () => {
+  const cards = [card(1, 101), card(3, 201), card(5, 301)];
+  const old = { ...split(), deciding_ids: undefined };
+  const board = openBoard([], old, NOW, cards);
+  assert.equal(board.total, 7); // the API's whole open, as before
+  assert.equal(board.rows.length, 3);
+  assert.equal(board.waiting, null);
+  assert.notEqual(board.total, openBoard([], split(), NOW, cards).total);
+});
+
+test("office total less only the hidden test cards that are the office's", () => {
+  const board = openBoard([], split(), NOW, [card(1, 101)], [103, 301]); // 103 is a test card; 301 is student-side
+  assert.equal(board.total, 2);
+  assert.equal(board.unlisted, 1); // 102 has no open card
+  assert.equal(board.overdue, 0);
+});
+
+test("a late office request with no card is still listed and counted once", () => {
+  const board = openBoard([], split({}, [late(103, 2)]), NOW, [card(1, 101), card(2, 102)]);
+  assert.equal(board.rows.length, 3);
+  assert.equal(board.unlisted, 0);
+  assert.equal(board.overdue, 1);
 });
 
 test("says how many chatbot requests are not listed", () => {

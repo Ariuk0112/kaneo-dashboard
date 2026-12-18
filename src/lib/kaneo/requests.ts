@@ -116,7 +116,10 @@ export async function getStudentRequests() {
         columns: board.columns,
         tasks: requests.filter((t) => !isTestSubmission(t)),
         // The chatbot API counts these as open (it has no test flag), so the open total subtracts them.
-        testOpenCards: tests.filter((t) => t.status !== "done" && t.status !== "rejected" && chatbotRequestId(t.description ?? null) !== null).length,
+        testOpenIds: tests
+          .filter((t) => t.status !== "done" && t.status !== "rejected")
+          .map((t) => chatbotRequestId(t.description ?? null))
+          .filter((id) => id !== null),
       };
     }),
   );
@@ -127,7 +130,7 @@ export async function getStudentRequests() {
     requests: tasks.map(({ project, task, columns }, i) => toStudentRequest(project, task, activities[i], columns)),
     fetchedAt: new Date(),
     project: { name: perProject[0].name, count: perProject[0].tasks.length },
-    /** Open chatbot cards hidden as test submissions (KANEO_TEST_MARKERS). */
-    testOpenCards: perProject.reduce((n, p) => n + p.testOpenCards, 0),
+    /** Chatbot request ids of the open cards hidden as test submissions (KANEO_TEST_MARKERS). */
+    testOpenIds: perProject.flatMap((p) => p.testOpenIds),
   };
 }
