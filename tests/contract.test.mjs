@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { chatbotDashboardSchema } from "../src/lib/chatbot/schema.ts";
 import { signatureMatches } from "../src/lib/kaneo/signature.ts";
+import { officeRows } from "../src/lib/home-charts.ts";
+import { openBoard } from "../src/lib/open-requests.ts";
 
 const fixture = JSON.parse(readFileSync(new URL("./chatbot-dashboard.fixture.json", import.meta.url), "utf8"));
 
@@ -28,6 +30,22 @@ test("the contract's response shape parses", () => {
   const offices = [{ office: "Сургалтын алба", count: 3, groups: 1 }];
   assert.deepEqual(chatbotDashboardSchema.parse({ ...fixture, open_by_office: offices }).open_by_office, offices);
   assert.equal(parsed.open_by_office, undefined);
+});
+
+test("an office the backend sends as null parses as «Тодорхойгүй», everywhere it appears", () => {
+  const late = { ...fixture.overdue.open[0], office: null };
+  const answer = {
+    ...fixture,
+    overdue: { open: [late], by_office: [{ office: null, open_overdue: 1, closed_late: 0 }] },
+    open_by_office: [{ office: null, count: 1, groups: 0 }],
+  };
+  const parsed = chatbotDashboardSchema.parse(answer); // before: a ZodError, and the TV on Kaneo only
+  assert.equal(parsed.overdue.open[0].office, "Тодорхойгүй");
+  assert.equal(parsed.overdue.by_office[0].office, "Тодорхойгүй");
+  assert.equal(parsed.open_by_office[0].office, "Тодорхойгүй");
+  // and it renders: the late row and the office card name it
+  assert.equal(openBoard([], parsed, new Date("2026-12-18T04:00:00Z")).rows[0].office, "Тодорхойгүй");
+  assert.deepEqual(officeRows(parsed), [{ office: "Тодорхойгүй", count: 1, groups: 0, overdue: 1 }]);
 });
 
 test("accepts an explicit AI resolution breakdown without treating auto decisions as AI", () => {

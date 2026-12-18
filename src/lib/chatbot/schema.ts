@@ -5,6 +5,8 @@ import { z } from "zod";
 const count = z.number().int().nonnegative();
 // Formatted with date-fns, which throws on an unparsable date.
 const datetime = z.iso.datetime({ offset: true, local: true });
+// Older backends send null for a role nobody holds; one null must not fail the whole answer (the TV would fall back to Kaneo).
+const office = z.string().nullable().transform((name) => name ?? "Тодорхойгүй");
 
 /** GET {CHATBOT_API_URL}/api/v1/requests/dashboard/service?period=… (see README). */
 export const chatbotDashboardSchema = z.object({
@@ -40,12 +42,12 @@ export const chatbotDashboardSchema = z.object({
         request_id: z.number().int(),
         number: z.string(),
         title: z.string(),
-        office: z.string(),
+        office,
         due: datetime,
         days_late: z.number(),
       }),
     ),
-    by_office: z.array(z.object({ office: z.string(), open_overdue: count, closed_late: count })),
+    by_office: z.array(z.object({ office, open_overdue: count, closed_late: count })),
   }),
   decision_time: z.object({ avg_hours: z.number().nonnegative(), median_hours: z.number().nonnegative(), count }),
   decided_by: z.object({
@@ -72,7 +74,7 @@ export const chatbotDashboardSchema = z.object({
   /** Of `deciding_ids`, the №10s waiting for their course's group (grade_groups); newer backends only. */
   deciding_group_ids: z.array(z.number().int()).optional(),
   /** Every open request by who must act on it now, most first; `groups` = of them the №10s waiting for a group. Newer backends only. */
-  open_by_office: z.array(z.object({ office: z.string(), count, groups: count })).optional(),
+  open_by_office: z.array(z.object({ office, count, groups: count })).optional(),
 });
 
 export type ChatbotDashboard = z.infer<typeof chatbotDashboardSchema>;
