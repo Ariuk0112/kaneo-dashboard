@@ -22,7 +22,7 @@ export default async function Page({ searchParams }: PageProps<"/">) {
             <OpenRequests board={data.open} />
           </div>
           <div className="flex min-h-0 flex-col gap-[1.39em]">
-            <DecidedBy decided={data.decided} />
+            <DecidedBy decided={data.decided} period={PERIODS[data.period].label} />
             <Breakdown data={data} />
           </div>
         </section>

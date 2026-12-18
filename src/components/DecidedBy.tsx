@@ -8,14 +8,18 @@ const TONE: Record<SplitPart["key"], { stroke: string; dot: string }> = {
   lapsed: { stroke: "stroke-home-muted", dot: "bg-home-muted" },
   cancelled: { stroke: "stroke-home-grey", dot: "bg-home-grey" },
   open: { stroke: "stroke-home-warn", dot: "bg-home-warn" },
+  // the rest of the open, paler: not the office's to decide one by one
+  groups: { stroke: "stroke-home-warn/55", dot: "bg-home-warn/55" },
+  approved: { stroke: "stroke-home-done-on-dark", dot: "bg-home-done-on-dark" },
+  student: { stroke: "stroke-home-warn/25", dot: "bg-home-warn/25" },
 };
 
 /**
- * «Хүсэлт хэрхэн шийдэгдсэн бэ?»: every request that reached the office by how it ended (requestSplit), as a ring with
- * the total in the middle (= «Ирсэн») and one row per part with its count. Rule refusals are named on their own line.
- * Look: the original white card (d9ba140).
+ * «Хүсэлт хэрхэн шийдэгдсэн бэ?»: the period's decisions and cancellations and every request open now (requestSplit), as
+ * a ring with their total in the middle, said as «шийдсэн + нээлттэй» (it is not «Ирсэн», see requestSplit), one row per
+ * part, and a line with the two sums. Rule refusals are named on their own line. Look: the original white card (d9ba140).
  */
-export function DecidedBy({ decided }: { decided: Dashboard["decided"] }) {
+export function DecidedBy({ decided, period }: { decided: Dashboard["decided"]; period: string }) {
   return (
     <section aria-label="Хүсэлт хэрхэн шийдэгдсэн бэ?" className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-[1.5em] bg-raised px-[1.62em] py-[1.39em] shadow-home-card">
       <h2 className="text-[1.74em] font-semibold">Хүсэлт хэрхэн шийдэгдсэн бэ?</h2>
@@ -25,18 +29,22 @@ export function DecidedBy({ decided }: { decided: Dashboard["decided"] }) {
         <>
           <div className="flex min-h-0 flex-1 items-center gap-[2em]">
             <Ring parts={decided.parts} total={decided.total} />
-            <ul className="flex min-w-0 flex-1 flex-col gap-[0.55em]">
+            <ul className="flex min-w-0 flex-1 flex-col gap-[0.25em]">
               {decided.parts.map((p) => (
                 <li key={p.key} className="flex items-baseline justify-between gap-[0.8em]">
-                  <span className="flex min-w-0 items-center gap-[0.45em] text-[1.6em] leading-tight">
+                  <span className="flex min-w-0 items-center gap-[0.45em] text-[1.3em] leading-tight">
                     <span aria-hidden className={`size-[0.55em] shrink-0 rounded-full ${TONE[p.key].dot}`} />
                     <span className="truncate">{p.label}</span>
                   </span>
-                  <b className="shrink-0 text-[2.2em] leading-none">{p.count}</b>
+                  <b className="shrink-0 text-[1.6em] leading-none">{p.count}</b>
                 </li>
               ))}
             </ul>
           </div>
+          <p className="text-[1.45em] text-home-muted">
+            Сүүлийн {period}: шийдсэн, цуцалсан <b className="text-home-ink">{decided.closed}</b> · одоо нээлттэй{" "}
+            <b className="text-home-ink">{decided.open}</b>
+          </p>
           {decided.ruleRejected > 0 && (
             <p className="text-[1.45em] text-home-muted">Үүнээс гадна Azaa дүрмээр шууд {decided.ruleRejected} хүсэлт татгалзсан</p>
           )}
@@ -69,7 +77,11 @@ function Ring({ parts, total }: { parts: SplitPart[]; total: number }) {
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center leading-none">
         <span className="text-[3.6em] font-extrabold tracking-tight">{total}</span>
-        <span className="mt-[0.3em] text-[1.45em] text-home-muted">хүсэлт</span>
+        <span className="mt-[0.3em] text-center text-[1.2em] leading-tight text-home-muted">
+          шийдсэн +
+          <br />
+          нээлттэй
+        </span>
       </div>
     </div>
   );

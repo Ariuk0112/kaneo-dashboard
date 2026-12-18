@@ -84,27 +84,47 @@ export function officeToday({ arrived, resolved, rejected, staff_rejected, cance
   return { arrived: Math.max(0, arrived - (rejected - staff_rejected)), resolved, rejected: staff_rejected + (cancelled ?? 0) };
 }
 
+export const GROUP_ROW = "№10 групп хүлээж буй";
+
 /**
- * «Хаана хүлээгдэж байна»: each office with its open requests, the №10s waiting for a group apart (`groups`, shown
- * «+N №10 групп» as on the tile) and how many of them are late (`overdue.by_office`). Null from an older backend.
+ * «Хаана хүлээгдэж байна»: each office with its own open requests and how many of them are late (`overdue.by_office`),
+ * the №10s waiting for a group one row of their own (`GROUP_ROW`), most first; the rows add up to every open request.
+ * Null from an older backend.
  */
 export function officeRows(bot: ChatbotDashboard) {
   if (!bot.open_by_office) return null;
-  const late = new Map(bot.overdue.by_office.map((o) => [o.office, o.open_overdue]));
-  return bot.open_by_office.map((o) => ({ office: o.office, count: o.count - o.groups, groups: o.groups, overdue: late.get(o.office) ?? 0 }));
+  // A late group №10 is the group row's, not its office's, as on the tile.
+  // shortcut: only the API's 50 listed late are seen; past that a group's late stay with its office
+  const groupIds = new Set(bot.deciding_group_ids ?? []);
+  const lateGroups = new Map<string, number>();
+  for (const o of bot.overdue.open) if (groupIds.has(o.request_id)) lateGroups.set(o.office, (lateGroups.get(o.office) ?? 0) + 1);
+  const late = new Map(bot.overdue.by_office.map((o) => [o.office, o.open_overdue - (lateGroups.get(o.office) ?? 0)]));
+  const rows = bot.open_by_office.map((o) => ({ office: o.office, count: o.count - o.groups, overdue: Math.max(0, late.get(o.office) ?? 0) }));
+  const groups = bot.open_by_office.reduce((n, o) => n + o.groups, 0);
+  rows.push({ office: GROUP_ROW, count: groups, overdue: [...lateGroups.values()].reduce((n, v) => n + v, 0) });
+  return rows.filter((r) => r.count > 0).sort((a, b) => b.count - a.count || a.office.localeCompare(b.office));
 }
 
-export type SplitPart = { key: "ai" | "person" | "lapsed" | "cancelled" | "open"; label: string; count: number };
+export type SplitPart = {
+  key: "ai" | "person" | "lapsed" | "cancelled" | "open" | "groups" | "approved" | "student";
+  label: string;
+  count: number;
+};
 
 /**
- * The period's decisions and cancellations plus today's backlog: Azaa AI decided, a person decided (staff, a Kaneo card
- * move, a parent), the parent's consent never came (the system closed it: no one decided), cancelled (by the student,
- * or by Azaa on a №10 grade that cannot improve), or still open (`open`, the open list's total). It adds up to
- * Зөвшөөрсөн + Татгалзсан + Шийдвэрлээгүй, not to «Ирсэн»: decisions include older arrivals and the open list is
- * all-time (an exact split needs an arrival cohort from the backend). Rule refusals stay out, as in homeTiles.
+ * The period's decisions and cancellations (`closed`) plus every request open now (`open`): Azaa AI decided, a person
+ * decided (staff, a Kaneo card move, a parent), the parent's consent never came (the system closed it: no one decided),
+ * cancelled (by the student, or by Azaa on a №10 grade that cannot improve); then open: the office's own (`open`, the
+ * tile's), and with a newer backend the rest of the open apart - №10s waiting for a group, approved and waiting for
+ * InfoSys, waiting on the student - so no open request drops out of the ring (7883d9f's «every request»). It is not
+ * «Ирсэн» and cannot be: decisions include older arrivals and the open are all-time (an exact split needs an arrival
+ * cohort from the backend), so the ring says «шийдсэн + нээлттэй». Rule refusals stay out, as in homeTiles.
  * `decided_by.auto` holds the lapsed ones too (no person), so they move out of Azaa AI.
  */
-export function requestSplit(bot: ChatbotDashboard, open: number): { parts: SplitPart[]; total: number; ruleRejected: number } {
+export function requestSplit(
+  bot: ChatbotDashboard,
+  open: number,
+): { parts: SplitPart[]; total: number; closed: number; open: number; ruleRejected: number } {
   const t = homeTiles(bot);
   const lapsedCount = bot.rejection_reasons.find((r) => r.code === "consent_lapsed")?.count ?? 0;
   const lapsed = lapsedCount <= t.ai ? lapsedCount : 0; // shortcut: if the counts disagree, leave them in Azaa AI (sumCheck shows it)
@@ -115,5 +135,15 @@ export function requestSplit(bot: ChatbotDashboard, open: number): { parts: Spli
     { key: "cancelled", label: "Цуцалсан", count: t.cancelled },
     { key: "open", label: "Шийдвэрлээгүй", count: open },
   ];
-  return { parts, total: parts.reduce((n, p) => n + p.count, 0), ruleRejected: t.ruleRejected };
+  // `open` is then only the office's own decisions (openBoard); the other open ones are parts of their own.
+  if (bot.deciding_ids) {
+    if (bot.deciding_group_ids) parts.push({ key: "groups", label: GROUP_ROW, count: bot.totals.open_deciding_groups ?? bot.deciding_group_ids.length });
+    parts.push(
+      { key: "approved", label: "Бүртгэл хүлээж буй", count: bot.totals.open_approved ?? 0 },
+      { key: "student", label: "Оюутныг хүлээж буй", count: bot.totals.open_student ?? 0 },
+    );
+  }
+  const total = parts.reduce((n, p) => n + p.count, 0);
+  const closed = parts.slice(0, 4).reduce((n, p) => n + p.count, 0);
+  return { parts, total, closed, open: total - closed, ruleRejected: t.ruleRejected };
 }

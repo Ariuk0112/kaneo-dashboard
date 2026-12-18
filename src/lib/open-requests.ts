@@ -17,6 +17,8 @@ export type OpenRow = {
   key: string;
   /** Kaneo card number; null for chatbot requests. */
   number: number | null;
+  /** Chatbot request id (the staff page's and the scripts' #); null for a card the chatbot did not make. */
+  requestId: number | null;
   type: string;
   status: string;
   /** Staff member holding a Kaneo card. */
@@ -60,6 +62,7 @@ function kaneoRow(r: StudentRequest, now: Date): OpenRow {
   return {
     key: `${r.number}-${r.createdAt.getTime()}`,
     number: r.number,
+    requestId: r.botId,
     type: r.type,
     status: r.status,
     assignee: r.assignee,
@@ -123,6 +126,7 @@ export function openBoard(
       (o): OpenRow => ({
         key: `bot-${o.request_id}`,
         number: null,
+        requestId: o.request_id,
         type: `№${o.number} ${o.title}`,
         status: "Чатбот",
         assignee: null,

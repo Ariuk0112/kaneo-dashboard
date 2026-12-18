@@ -237,6 +237,7 @@ test("Шийдвэрлээгүй counts and lists only the office's requests; th
   const board = openBoard([], split(), NOW, cards);
   assert.equal(board.total, 3);
   assert.deepEqual(board.rows.map((r) => r.number), [1, 2]);
+  assert.deepEqual(board.rows.map((r) => r.requestId), [101, 102]); // shown «#101»: the staff page's and the scripts' id
   assert.equal(board.unlisted, 1); // 103 has no open card
   assert.equal(unlistedText(board.unlisted), "Чатботын 1 хүсэлт жагсаалтад ороогүй (Kaneo-д карт алга)");
   assert.deepEqual(board.waiting, { groups: 0, approved: 2, student: 2 });

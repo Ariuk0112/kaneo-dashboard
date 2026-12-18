@@ -91,7 +91,7 @@ function Row({ r }: { r: OpenRow }) {
     <li className="flex h-[6.1em] flex-col justify-center gap-[0.3em] border-b border-home-line px-[1.62em]">
       <div className="flex items-baseline justify-between gap-[1em]">
         <p title={r.type} className="min-w-0 truncate text-[1.74em] font-semibold leading-tight">
-          <span className="text-home-muted">{r.number === null ? "Чатбот" : `#${r.number}`} </span>
+          <span className="text-home-muted">{r.requestId !== null ? `#${r.requestId}` : r.number === null ? "Чатбот" : `#${r.number}`} </span>
           {r.type}
         </p>
         <p className={clsx("flex max-w-[45%] shrink-0 items-center gap-[0.42em] text-[1.74em] font-semibold leading-tight", t.text)}>

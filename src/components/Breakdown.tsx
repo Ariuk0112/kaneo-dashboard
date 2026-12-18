@@ -62,35 +62,44 @@ export function Breakdown({ data }: { data: Dashboard }) {
   );
 }
 
-/** One row per office, most first: its own count, the №10s waiting for a group muted beside it, the late ones in red. */
+/**
+ * One row per office, most first, the №10s waiting for a group a row of their own: the rows (and «Бусад») add up to the
+ * title's number. A name may take two lines (never cut to «…» mid-word); the late ones go under the count, in red.
+ */
 function Offices({ offices, reasons }: { offices: NonNullable<Dashboard["offices"]>; reasons: Dashboard["rejectReasons"] }) {
-  const shown = offices.slice(0, 5);
-  const rest = offices.slice(5).reduce((n, o) => n + o.count + o.groups, 0);
-  const total = offices.reduce((n, o) => n + o.count + o.groups, 0);
+  // Five rows, or four and «Бусад N» when there are more.
+  const shown = offices.length > 5 ? offices.slice(0, 4) : offices;
+  const rest = offices.slice(shown.length).reduce((n, o) => n + o.count, 0);
+  const total = offices.reduce((n, o) => n + o.count, 0);
   return (
     <section className="flex min-h-0 min-w-0 flex-col gap-[0.7em] overflow-hidden rounded-[1.5em] bg-raised px-[1.39em] py-[1.16em] shadow-home-card">
-      <Title dot="bg-amber">
-        Хаана хүлээгдэж байна <span className="font-normal text-home-muted">· {total}</span>
-      </Title>
+      <div className="flex items-start justify-between gap-[0.6em]">
+        <Title dot="bg-amber">Хаана хүлээгдэж байна</Title>
+        <span className="shrink-0 text-[1.5em] font-semibold leading-tight text-home-muted">{total}</span>
+      </div>
       {shown.length === 0 ? (
         <Empty />
       ) : (
-        <ul className="flex flex-col gap-[0.55em]">
+        <ul className="flex flex-col gap-[0.45em]">
           {shown.map((o) => (
-            <li key={o.office} className="flex items-baseline justify-between gap-[0.6em]">
-              <span title={o.office} className="min-w-0 truncate text-[1.45em] leading-tight">
+            <li key={o.office} className="flex items-center justify-between gap-[0.6em]">
+              <span title={o.office} className="line-clamp-2 min-w-0 text-[1.35em] leading-[1.15]">
                 {o.office}
-                {o.groups > 0 && <span className="text-home-muted"> +{o.groups} №10 групп</span>}
               </span>
-              <span className="flex shrink-0 items-baseline gap-[0.5em]">
-                {o.overdue > 0 && <span className="text-[1.2em] font-semibold text-late">{o.overdue} хэтэрсэн</span>}
-                <b className="text-[2.03em] leading-none">{o.count}</b>
+              <span className="flex shrink-0 flex-col items-end">
+                <b className="text-[1.9em] leading-none">{o.count}</b>
+                {o.overdue > 0 && <span className="text-[1.1em] font-semibold leading-tight text-late">{o.overdue} хэтэрсэн</span>}
               </span>
             </li>
           ))}
+          {rest > 0 && (
+            <li className="flex items-center justify-between gap-[0.6em] text-home-muted">
+              <span className="text-[1.35em] leading-[1.15]">Бусад</span>
+              <b className="text-[1.9em] leading-none">{rest}</b>
+            </li>
+          )}
         </ul>
       )}
-      {rest > 0 && <p className="text-[1.2em] text-home-muted">Бусад {rest}</p>}
       {reasons.length > 0 && (
         <p title="Дүрмээр татгалзсан шалтгаан" className="mt-auto line-clamp-2 text-[1.2em] leading-tight text-home-muted">
           Дүрмээр татгалзсан: {reasons.map((r) => `${r.label} ${r.value}`).join(" · ")}

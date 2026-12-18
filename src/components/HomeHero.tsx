@@ -19,7 +19,7 @@ export function HomeHero({ kpi, open, groups, period }: { kpi: Dashboard["kpi"];
       <Tile label="Зөвшөөрсөн" tone="text-done" icon={APPROVED} iconTone="bg-home-green-soft text-done">
         {t.approved}
       </Tile>
-      <Tile label="Татгалзсан" tone="text-late" caption={kpi.cancelled ? `үүнээс цуцалсан ${kpi.cancelled}` : undefined} icon={REJECTED} iconTone="bg-late-soft text-late">
+      <Tile label="Татгалзсан" tone="text-late" caption={kpi.cancelled ? `${kpi.cancelled} цуцалсан` : undefined} icon={REJECTED} iconTone="bg-late-soft text-late">
         {t.rejected}
       </Tile>
       <Tile label="Шийдвэрлээгүй" tone="text-amber" caption={groups > 0 ? `+${groups} №10 групп` : "одоо"} icon={OPEN} iconTone="bg-home-amber-soft text-amber">

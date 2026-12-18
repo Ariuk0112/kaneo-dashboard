@@ -45,7 +45,7 @@ test("an office the backend sends as null parses as «Тодорхойгүй», 
   assert.equal(parsed.open_by_office[0].office, "Тодорхойгүй");
   // and it renders: the late row and the office card name it
   assert.equal(openBoard([], parsed, new Date("2026-12-18T04:00:00Z")).rows[0].office, "Тодорхойгүй");
-  assert.deepEqual(officeRows(parsed), [{ office: "Тодорхойгүй", count: 1, groups: 0, overdue: 1 }]);
+  assert.deepEqual(officeRows(parsed), [{ office: "Тодорхойгүй", count: 1, overdue: 1 }]);
 });
 
 test("accepts an explicit AI resolution breakdown without treating auto decisions as AI", () => {

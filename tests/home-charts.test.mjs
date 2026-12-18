@@ -146,6 +146,26 @@ test("request split adds up to Зөвшөөрсөн + Татгалзсан + Ш�
   assert.equal(split.ruleRejected, 51);
 });
 
+test("the ring keeps every open request: the office's own, the №10 groups, the approved, the student's", () => {
+  // The TV on 12-18: the ring had dropped the open ones the tile no longer counts (51 = … + 11 only).
+  const bot = feed({
+    totals: { ...FEED.totals, open: 55, open_deciding: 37, open_deciding_groups: 26, open_approved: 11, open_student: 7 },
+    deciding_ids: Array.from({ length: 37 }, (_, i) => i + 1),
+    deciding_group_ids: Array.from({ length: 26 }, (_, i) => i + 12),
+  });
+  const split = requestSplit(bot, 11);
+  assert.deepEqual(split.parts.slice(4).map((p) => [p.key, p.count]), [["open", 11], ["groups", 26], ["approved", 11], ["student", 7]]);
+  assert.equal(split.open, 55); // every open request, as «Хаана хүлээгдэж байна» counts them
+  assert.equal(split.closed, split.parts.slice(0, 4).reduce((n, p) => n + p.count, 0));
+  assert.equal(split.total, split.closed + split.open);
+});
+
+test("rejects a ring of the office's open only (an older backend has no other open parts: all open is `open`)", () => {
+  const split = requestSplit(FEED, FEED.totals.open);
+  assert.equal(split.parts.length, 5);
+  assert.equal(split.open, FEED.totals.open);
+});
+
 test("rejects counting a lapsed consent as an Azaa AI decision, and rule refusals anywhere in the split", () => {
   const split = requestSplit(FEED, FEED.totals.open);
   assert.equal(split.parts.find((p) => p.key === "ai").count, homeTiles(FEED).ai - 1); // the 1 lapsed moved out
@@ -155,22 +175,48 @@ test("rejects counting a lapsed consent as an Azaa AI decision, and rule refusal
   assert.ok(odd.parts.every((p) => p.count >= 0));
 });
 
-test("«Хаана хүлээгдэж байна»: each office's own count, its №10s waiting for a group apart, its late ones", () => {
-  const bot = feed({
-    open_by_office: [
-      { office: "Сургалтын алба", count: 35, groups: 21 },
-      { office: "InfoSys бүртгэл", count: 13, groups: 0 },
-      { office: "Оюутан", count: 6, groups: 0 },
+/** The TV on 2026-12-18 14:18: «Хаана хүлээгдэж байна · 55». */
+const TV_1418 = {
+  open_by_office: [
+    { office: "Сургалтын алба", count: 32, groups: 26 },
+    { office: "Бүртгэл, чанарын алба", count: 10, groups: 0 },
+    { office: "Ректорын туслах", count: 6, groups: 0 },
+    { office: "Чөлөөлөх тушаал хүлээж буй", count: 6, groups: 0 },
+    { office: "Оюутан", count: 1, groups: 0 },
+  ],
+  overdue: {
+    open: [],
+    by_office: [
+      { office: "Сургалтын алба", open_overdue: 1, closed_late: 0 },
+      { office: "Бүртгэл, чанарын алба", open_overdue: 1, closed_late: 0 },
     ],
-    overdue: { ...FEED.overdue, by_office: [{ office: "Сургалтын алба", open_overdue: 2, closed_late: 0 }] },
-  });
-  assert.deepEqual(officeRows(bot), [
-    { office: "Сургалтын алба", count: 14, groups: 21, overdue: 2 },
-    { office: "InfoSys бүртгэл", count: 13, groups: 0, overdue: 0 },
-    { office: "Оюутан", count: 6, groups: 0, overdue: 0 },
+  },
+};
+
+test("«Хаана хүлээгдэж байна»: the №10 groups are a row of their own, and the rows add up to the title (55)", () => {
+  const rows = officeRows(feed(TV_1418));
+  assert.deepEqual(rows, [
+    { office: "№10 групп хүлээж буй", count: 26, overdue: 0 },
+    { office: "Бүртгэл, чанарын алба", count: 10, overdue: 1 },
+    { office: "Ректорын туслах", count: 6, overdue: 0 },
+    { office: "Сургалтын алба", count: 6, overdue: 1 },
+    { office: "Чөлөөлөх тушаал хүлээж буй", count: 6, overdue: 0 },
+    { office: "Оюутан", count: 1, overdue: 0 },
   ]);
-  // every open request is in one row: own + group = the API's count
-  assert.equal(officeRows(bot).reduce((n, o) => n + o.count + o.groups, 0), 54);
+  assert.equal(rows.reduce((n, o) => n + o.count, 0), 55);
+});
+
+test("rejects rows that leave the №10 groups out (the TV's 6 + 10 + 6 + 6 + 1 = 29 of 55)", () => {
+  const rows = officeRows(feed(TV_1418));
+  assert.notEqual(rows.filter((o) => o.office !== "№10 групп хүлээж буй").reduce((n, o) => n + o.count, 0), 55);
+});
+
+test("a late group №10 is the group row's late one, not its office's", () => {
+  const late = { request_id: 104, number: "10", title: "Голч ахиулах", office: "Сургалтын алба", due: "2026-12-10T00:00:00+08:00", days_late: 8 };
+  const bot = feed({ ...TV_1418, deciding_ids: [104], deciding_group_ids: [104], overdue: { ...TV_1418.overdue, open: [late] } });
+  const rows = officeRows(bot);
+  assert.equal(rows.find((o) => o.office === "№10 групп хүлээж буй").overdue, 1);
+  assert.equal(rows.find((o) => o.office === "Сургалтын алба").overdue, 0);
 });
 
 test("rejects the office card without the API's open_by_office (the reasons card stays)", () => {
