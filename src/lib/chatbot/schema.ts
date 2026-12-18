@@ -22,6 +22,8 @@ export const chatbotDashboardSchema = z.object({
     open_deciding: count.optional(),
     open_approved: count.optional(),
     open_student: count.optional(),
+    // Of open_deciding, the №10s waiting for their course's group, not a person (2026-12-18).
+    open_deciding_groups: count.optional(),
   }), // no arrived ≥ closed check: in 7d, decisions on older arrivals can exceed arrivals (sumCheck covers real mismatches)
   by_type: z.array(
     z.object({
@@ -67,6 +69,8 @@ export const chatbotDashboardSchema = z.object({
   today: z.object({ arrived: count, resolved: count, rejected: count, open: count, staff_rejected: count.optional(), cancelled: count.optional() }),
   /** Ids of the open requests the office has to decide (AWAITING_DECISION, ESCALATED); newer backends only. */
   deciding_ids: z.array(z.number().int()).optional(),
+  /** Of `deciding_ids`, the №10s waiting for their course's group (grade_groups); newer backends only. */
+  deciding_group_ids: z.array(z.number().int()).optional(),
 });
 
 export type ChatbotDashboard = z.infer<typeof chatbotDashboardSchema>;

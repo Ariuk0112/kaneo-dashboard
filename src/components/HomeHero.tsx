@@ -5,10 +5,11 @@ import { heroTiles } from "@/lib/home-charts";
 /**
  * The four numbers as cards: label, number, and a one-line caption under it (see heroTiles): Ирсэн (sent in the period),
  * Зөвшөөрсөн and Татгалзсан (staff refusals + cancellations, the caption says how many cancelled) decided in it,
- * Шийдвэрлээгүй (the open list's total, now); they need not add up. Rule refusals are left out (see homeTiles). Look: the
+ * Шийдвэрлээгүй (the open list's total, now: the office's own decisions, its caption the №10s waiting for a group
+ * on top of them); they need not add up. Rule refusals are left out (see homeTiles). Look: the
  * original KPI tiles (d9ba140), a round status-coloured icon top right.
  */
-export function HomeHero({ kpi, open, period }: { kpi: Dashboard["kpi"]; open: number; period: PeriodKey }) {
+export function HomeHero({ kpi, open, groups, period }: { kpi: Dashboard["kpi"]; open: number; groups: number; period: PeriodKey }) {
   const t = heroTiles(kpi, open);
   return (
     <section aria-label="Үндсэн тоо" className="grid shrink-0 grid-cols-4 gap-[0.93em]">
@@ -21,7 +22,7 @@ export function HomeHero({ kpi, open, period }: { kpi: Dashboard["kpi"]; open: n
       <Tile label="Татгалзсан" tone="text-late" caption={kpi.cancelled ? `үүнээс цуцалсан ${kpi.cancelled}` : undefined} icon={REJECTED} iconTone="bg-late-soft text-late">
         {t.rejected}
       </Tile>
-      <Tile label="Шийдвэрлээгүй" tone="text-amber" caption="одоо" icon={OPEN} iconTone="bg-home-amber-soft text-amber">
+      <Tile label="Шийдвэрлээгүй" tone="text-amber" caption={groups > 0 ? `+${groups} №10 групп` : "одоо"} icon={OPEN} iconTone="bg-home-amber-soft text-amber">
         {t.open}
       </Tile>
     </section>

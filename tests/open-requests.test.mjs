@@ -239,7 +239,7 @@ test("Шийдвэрлээгүй counts and lists only the office's requests; th
   assert.deepEqual(board.rows.map((r) => r.number), [1, 2]);
   assert.equal(board.unlisted, 1); // 103 has no open card
   assert.equal(unlistedText(board.unlisted), "Чатботын 1 хүсэлт жагсаалтад ороогүй (Kaneo-д карт алга)");
-  assert.deepEqual(board.waiting, { approved: 2, student: 2 });
+  assert.deepEqual(board.waiting, { groups: 0, approved: 2, student: 2 });
 });
 
 test("rejects listing approved or student-side cards as undecided (an older backend lists every open card)", () => {
@@ -264,6 +264,38 @@ test("a late office request with no card is still listed and counted once", () =
   assert.equal(board.rows.length, 3);
   assert.equal(board.unlisted, 0);
   assert.equal(board.overdue, 1);
+});
+
+// ---- №10s waiting for their course's group (API `deciding_group_ids`, 2026-12-18) ----
+/** Of the office's 3, 104 and 105 are №10s waiting for a group (open_deciding 5, of which 2 groups). */
+const grouped = (lateList = []) => ({
+  ...split({ open: 9, open_deciding: 5, open_deciding_groups: 2 }, lateList),
+  deciding_ids: [101, 102, 103, 104, 105],
+  deciding_group_ids: [104, 105],
+});
+
+test("№10s waiting for a group are left out of the tile and the list, and named in the side line", () => {
+  const cards = [card(1, 101), card(2, 102), card(6, 104), card(7, 105)];
+  const board = openBoard([], grouped(), NOW, cards);
+  assert.equal(board.total, 3);
+  assert.deepEqual(board.rows.map((r) => r.number), [1, 2]);
+  assert.equal(board.unlisted, 1); // 103 has no open card
+  assert.deepEqual(board.waiting, { groups: 2, approved: 2, student: 2 });
+});
+
+test("rejects a late group №10 as one of the office's late ones (row or count)", () => {
+  const board = openBoard([], grouped([late(104, 5), late(101, 2)]), NOW, [card(1, 101), card(2, 102)]);
+  assert.equal(board.overdue, 1);
+  assert.deepEqual(board.rows.filter((r) => r.overdue).map((r) => r.number), [1]);
+  assert.ok(!board.rows.some((r) => r.key === "bot-104"));
+});
+
+test("an older backend without deciding_group_ids keeps the №10s in the office's figure", () => {
+  const old = { ...grouped(), deciding_group_ids: undefined, totals: { ...grouped().totals, open_deciding_groups: undefined } };
+  const board = openBoard([], old, NOW, [card(1, 101), card(2, 102), card(6, 104), card(7, 105)]);
+  assert.equal(board.total, 5);
+  assert.equal(board.rows.length, 4);
+  assert.equal(board.waiting.groups, 0);
 });
 
 test("says how many chatbot requests are not listed", () => {
