@@ -86,7 +86,8 @@ function kaneoRow(r: StudentRequest, now: Date): OpenRow {
  * request id) but never change `total` / `overdue`, which come from the API (`total` less the test cards). Rows are most overdue
  * first, then nearest due date, then those without a due date. With the API's `deciding_ids` (хэрэглэгчийн шийдвэр,
  * 2026-12-18) only what the office has to decide counts and is listed; the approved (waiting on InfoSys) and those
- * waiting on the student are `waiting`, two side figures.
+ * waiting on the student are `waiting`, side figures. So are the №10s waiting for their course's group
+ * (`deciding_group_ids`): the office opens a group for them, it does not decide them one by one.
  */
 export function openBoard(
   all: StudentRequest[],
@@ -96,12 +97,16 @@ export function openBoard(
   /** Chatbot request ids of the open cards the dashboard hid as tests; the API still counts them as open. */
   testOpenIds: number[] = [],
 ) {
-  const deciding = bot?.deciding_ids ? new Set(bot.deciding_ids) : null;
+  const groups = new Set(bot?.deciding_group_ids ?? []);
+  const deciding = bot?.deciding_ids ? new Set(bot.deciding_ids.filter((id) => !groups.has(id))) : null;
   const kaneoOpen = all.filter((r) => r.outcome === "open");
   const kaneoRows = kaneoOpen.map((r) => kaneoRow(r, now));
 
-  const late = new Map((bot?.overdue.open ?? []).map((o) => [o.request_id, o]));
-  const cut = !!bot && bot.totals.overdue_open > late.size;
+  const listed = bot?.overdue.open ?? [];
+  const cut = !!bot && bot.totals.overdue_open > listed.length;
+  // shortcut: a group №10 late past the API's 50 listed stays in `overdue`; exact once the API counts them apart
+  const lateGroups = listed.filter((o) => groups.has(o.request_id)).length;
+  const late = new Map(listed.filter((o) => !groups.has(o.request_id)).map((o) => [o.request_id, o]));
   const openCards = botCards.filter((r) => r.outcome === "open" && (!deciding || (r.botId !== null && deciding.has(r.botId))));
   const cardRows = openCards.map((r): OpenRow => {
     const row = kaneoRow(r, now);
@@ -136,19 +141,24 @@ export function openBoard(
       (a.number ?? Infinity) - (b.number ?? Infinity) ||
       a.key.localeCompare(b.key),
   );
-  const counted = kaneoOpen.length + (deciding ? (bot?.totals.open_deciding ?? deciding.size) : (bot?.totals.open ?? 0));
+  const office = (bot?.totals.open_deciding ?? deciding?.size ?? 0) - (bot?.totals.open_deciding_groups ?? groups.size);
+  const counted = kaneoOpen.length + (deciding ? office : (bot?.totals.open ?? 0));
   // shortcut: tests among the approved / student-side ones stay in `waiting`; exact once the API flags tests
   const tests = deciding ? testOpenIds.filter((id) => deciding.has(id)).length : testOpenIds.length;
   // Taking the tests off never drops the total below the rows listed (an API total already below them stays: see `unlisted`).
   const total = bot ? Math.max(Math.min(rows.length, counted), counted - tests) : counted;
   return {
     total,
-    overdue: kaneoRows.filter((r) => r.overdue).length + (bot?.totals.overdue_open ?? 0),
+    overdue: kaneoRows.filter((r) => r.overdue).length + (bot ? bot.totals.overdue_open - lateGroups : 0),
     rows,
     /** >0: chatbot requests with no open card in Kaneo. <0: open chatbot cards the chatbot already closed. */
     unlisted: total - rows.length,
-    /** Open, but not the office's to decide: approved and waiting on InfoSys, or waiting on the student; null without `deciding_ids`. */
-    waiting: deciding && bot ? { approved: bot.totals.open_approved ?? 0, student: bot.totals.open_student ?? 0 } : null,
+    /** Open, but not the office's to decide one by one: №10s waiting for a group, approved and waiting on InfoSys, or
+     * waiting on the student; null without `deciding_ids`. */
+    waiting:
+      deciding && bot
+        ? { groups: bot.totals.open_deciding_groups ?? groups.size, approved: bot.totals.open_approved ?? 0, student: bot.totals.open_student ?? 0 }
+        : null,
   };
 }
 

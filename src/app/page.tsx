@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: PageProps<"/">) {
         <HomeTopBar data={data} />
         <section className="mt-[1.39em] grid min-h-0 flex-1 grid-cols-[1040fr_744fr] gap-[1.39em] [&>*]:min-w-0">
           <div className="flex min-h-0 flex-col gap-[1.39em]">
-            <HomeHero kpi={data.kpi} open={data.open.total} period={data.period} />
+            <HomeHero kpi={data.kpi} open={data.open.total} groups={data.open.waiting?.groups ?? 0} period={data.period} />
             <OpenRequests board={data.open} />
           </div>
           <div className="flex min-h-0 flex-col gap-[1.39em]">

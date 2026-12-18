@@ -24,10 +24,20 @@ export function OpenRequests({ board }: { board: OpenBoard }) {
           total > 0 && <p className="text-[1.6em] font-semibold text-done">Хугацаа хэтэрсэн алга</p>
         )}
       </div>
-      {waiting && (waiting.approved > 0 || waiting.student > 0) && (
-        <p className="shrink-0 truncate border-b border-home-line px-[1.62em] py-[0.35em] text-[1.45em] text-home-muted">
-          Үүнээс гадна: зөвшөөрсөн, бүртгэл хүлээж буй <b className="text-home-ink">{waiting.approved}</b> · оюутныг хүлээж буй{" "}
-          <b className="text-home-ink">{waiting.student}</b>
+      {waiting && (waiting.groups > 0 || waiting.approved > 0 || waiting.student > 0) && (
+        <p className="flex shrink-0 flex-wrap gap-x-[0.8em] border-b border-home-line px-[1.62em] py-[0.35em] text-[1.45em] leading-tight text-home-muted">
+          <span>Үүнээс гадна:</span>
+          {waiting.groups > 0 && (
+            <span>
+              №10 групп хүлээж буй <b className="text-home-ink">{waiting.groups}</b>
+            </span>
+          )}
+          <span>
+            зөвшөөрсөн, бүртгэл хүлээж буй <b className="text-home-ink">{waiting.approved}</b>
+          </span>
+          <span>
+            оюутныг хүлээж буй <b className="text-home-ink">{waiting.student}</b>
+          </span>
         </p>
       )}
 
