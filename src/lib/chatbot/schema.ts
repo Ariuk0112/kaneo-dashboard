@@ -59,7 +59,8 @@ export const chatbotDashboardSchema = z.object({
       person_resolved: count.optional(),
     }),
   ),
-  today: z.object({ arrived: count, resolved: count, rejected: count, open: count }),
+  // staff_rejected / cancelled: newer backends only (2026-12-18), so «Өнөөдөр» can leave rule refusals out like the tiles.
+  today: z.object({ arrived: count, resolved: count, rejected: count, open: count, staff_rejected: count.optional(), cancelled: count.optional() }),
 });
 
 export type ChatbotDashboard = z.infer<typeof chatbotDashboardSchema>;

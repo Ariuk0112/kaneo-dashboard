@@ -3,7 +3,7 @@ import { tz } from "@date-fns/tz";
 import { format, isAfter, startOfDay, subDays } from "date-fns";
 import { connection } from "next/server";
 import { getChatbotDashboard } from "@/lib/chatbot/client";
-import { homeTiles, requestSplit, STAFF_REJECTION_CODES, sumCheck, todayOf } from "@/lib/home-charts";
+import { homeTiles, officeArrived, officeToday, requestSplit, STAFF_REJECTION_CODES, sumCheck, todayOf } from "@/lib/home-charts";
 import { getStudentRequests } from "@/lib/kaneo/requests";
 import { openBoard } from "@/lib/open-requests";
 
@@ -50,7 +50,7 @@ export async function getDashboard(period: PeriodKey) {
       /** Which chatbot counts do not add up with each other (shown, never patched over). */
       chatbotMismatch: bot ? sumCheck(bot) : null,
     },
-    today: bot ? bot.today : todayOf(kaneo, now),
+    today: bot ? officeToday(bot.today) : todayOf(kaneo, now),
     /** Every request that reached the office by how it ended (requestSplit), adding up to «Ирсэн»; null without the API. */
     decided: bot && requestSplit(bot, open.total),
     /** The four tiles; without the API the cards give arrived / approved (done) / rejected, and no split or cancelled. */
@@ -64,7 +64,7 @@ export async function getDashboard(period: PeriodKey) {
         },
     topTypes: rank([
       ...requests.map((r) => ({ label: r.type, value: 1 })),
-      ...(bot?.by_type ?? []).map((t) => ({ label: `№${t.number} ${t.title}`, value: t.arrived })),
+      ...(bot?.by_type ?? []).map((t) => ({ label: `№${t.number} ${t.title}`, value: officeArrived(t) })),
     ]),
     // Counts per reason; one request can have several, so they may add up to more than `rejected`.
     rejectReasons: rank([

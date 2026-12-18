@@ -3,10 +3,10 @@ import { PERIODS, type Dashboard, type PeriodKey } from "@/lib/dashboard";
 import { heroTiles } from "@/lib/home-charts";
 
 /**
- * The four numbers as cards: label, number, and a one-line caption under it. They add up (see heroTiles): Ирсэн =
- * Зөвшөөрсөн + Татгалзсан (staff refusals + cancellations) + Шийдвэрлээгүй (the open list's total, now). Rule refusals
- * are left out (see homeTiles). Columns are as wide as their caption needs (`auto`). Look: the original KPI tiles (d9ba140),
- * a round status-coloured icon top right.
+ * The four numbers as cards: label, number, and a one-line caption under it (see heroTiles): Ирсэн (sent in the period),
+ * Зөвшөөрсөн and Татгалзсан (staff refusals + cancellations, the caption says how many cancelled) decided in it,
+ * Шийдвэрлээгүй (the open list's total, now); they need not add up. Rule refusals are left out (see homeTiles). Look: the
+ * original KPI tiles (d9ba140), a round status-coloured icon top right.
  */
 export function HomeHero({ kpi, open, period }: { kpi: Dashboard["kpi"]; open: number; period: PeriodKey }) {
   const t = heroTiles(kpi, open);
@@ -18,7 +18,7 @@ export function HomeHero({ kpi, open, period }: { kpi: Dashboard["kpi"]; open: n
       <Tile label="Зөвшөөрсөн" tone="text-done" icon={APPROVED} iconTone="bg-home-green-soft text-done">
         {t.approved}
       </Tile>
-      <Tile label="Татгалзсан" tone="text-late" icon={REJECTED} iconTone="bg-late-soft text-late">
+      <Tile label="Татгалзсан" tone="text-late" caption={kpi.cancelled ? `үүнээс цуцалсан ${kpi.cancelled}` : undefined} icon={REJECTED} iconTone="bg-late-soft text-late">
         {t.rejected}
       </Tile>
       <Tile label="Шийдвэрлээгүй" tone="text-amber" caption="одоо" icon={OPEN} iconTone="bg-home-amber-soft text-amber">

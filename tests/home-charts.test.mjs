@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { heroTiles, homeTiles, requestSplit, sumCheck, todayOf } from "../src/lib/home-charts.ts";
+import { heroTiles, homeTiles, officeArrived, officeToday, requestSplit, sumCheck, todayOf } from "../src/lib/home-charts.ts";
 
 /** The real 1-month answer (2026-12-05): 96 arrived, 9 approved, 59 rejected (8 by staff), 7 cancelled. */
 const FEED = JSON.parse(readFileSync(new URL("./chatbot-dashboard.fixture.json", import.meta.url), "utf8"));
@@ -35,10 +35,52 @@ test("tiles: the chatbot totals with rule refusals left out", () => {
   assert.equal(sumCheck(FEED), null);
 });
 
-test("Ирсэн leaves out rule refusals and adds up: approved + rejected + cancelled + open", () => {
+test("Ирсэн leaves out rule refusals", () => {
   const t = homeTiles(FEED); // 96 arrived, 51 refused by a rule at once
   assert.equal(t.arrived, FEED.totals.arrived - 51);
-  assert.equal(t.approved + t.rejected + t.cancelled + FEED.totals.open, t.arrived); // 9 + 8 + 7 + 21 = 45
+});
+
+test("rejects reading Зөвшөөрсөн + Татгалзсан + Шийдвэрлээгүй as Ирсэн: a decision on an older arrival is in one, not the other", () => {
+  // 12-05's 9 + 8 + 7 + 21 = 45 was a coincidence; 12-18 showed 16 + 23 + 48 = 87 next to Ирсэн 84.
+  const older = feed({ totals: { ...FEED.totals, resolved: FEED.totals.resolved + 1 }, decided_by: { ...FEED.decided_by, person: FEED.decided_by.person + 1 } });
+  const t = heroTiles(homeTiles(older), FEED.totals.open);
+  assert.equal(t.arrived, 45);
+  assert.equal(t.approved + t.rejected + t.open, 46);
+  assert.equal(requestSplit(older, FEED.totals.open).total, 46);
+});
+
+/** One type with 3 rejected (1 by staff, 2 by a rule), one with none: 7 sent, 5 reached the office. */
+const typed = (staff) => ({
+  ...structuredClone(FEED),
+  totals: { ...FEED.totals, arrived: 7, resolved: 0, rejected: 3, cancelled: 0 },
+  decided_by: { auto: 2, person: 1 },
+  rejection_reasons: [{ code: "debt", label: "Төлбөрийн өртэй", count: 2 }, { code: "staff", label: "Ажилтан татгалзсан", count: 1 }],
+  by_type: [
+    { number: "2", title: "Хичээл нэмүүлэх", arrived: 5, resolved: 0, rejected: 3, open: 0, ...(staff && { staff_rejected: 1 }) },
+    { number: "8", title: "Төлбөрийн тодорхойлолт", arrived: 2, resolved: 0, rejected: 0, open: 2, ...(staff && { staff_rejected: 0 }) },
+  ],
+});
+
+test("«Хамгийн их ирсэн» leaves rule refusals out per type, so the types add up to Ирсэн", () => {
+  const bot = typed(true);
+  assert.deepEqual(bot.by_type.map(officeArrived), [3, 2]);
+  assert.equal(bot.by_type.map(officeArrived).reduce((n, v) => n + v, 0), homeTiles(bot).arrived); // 5
+});
+
+test("rejects counting rule refusals as arrivals of a type (an older backend without staff_rejected keeps the raw count)", () => {
+  const bot = typed(false);
+  assert.deepEqual(bot.by_type.map(officeArrived), [5, 2]); // 7 > Ирсэн 5: what the TV showed (113 > 84)
+  assert.notEqual(bot.by_type.map(officeArrived).reduce((n, v) => n + v, 0), homeTiles(bot).arrived);
+});
+
+test("«Өнөөдөр» counts like the tiles: rule refusals out, cancellations in Татгалзсан", () => {
+  // 5 sent today, 2 refused (1 by a rule, 1 by staff), 1 cancelled
+  assert.deepEqual(officeToday({ arrived: 5, resolved: 0, rejected: 2, open: 9, staff_rejected: 1, cancelled: 1 }), { arrived: 4, resolved: 0, rejected: 2 });
+  assert.deepEqual(officeToday({ arrived: 1, resolved: 0, rejected: 1, open: 0, staff_rejected: 0, cancelled: 0 }), { arrived: 0, resolved: 0, rejected: 0 });
+});
+
+test("rejects today's rule refusals as arrivals / rejections (an older backend keeps the raw day)", () => {
+  assert.deepEqual(officeToday({ arrived: 1, resolved: 0, rejected: 1, open: 0 }), { arrived: 1, resolved: 0, rejected: 1 });
 });
 
 test("rejects leaving out rule refusals when they do not add up (counts as sent)", () => {
@@ -85,10 +127,9 @@ test("rejects a daily series that over-counts arrivals", () => {
   assert.match(sumCheck(feed({ overdue: late })), /хоцорсон жагсаалт 3 > хоцорсон 2/);
 });
 
-test("hero tiles: Татгалзсан = staff refusals + cancellations, and Ирсэн = Зөвшөөрсөн + Татгалзсан + Шийдвэрлээгүй", () => {
+test("hero tiles: Татгалзсан = staff refusals + cancellations", () => {
   const t = heroTiles(homeTiles(FEED), FEED.totals.open);
   assert.deepEqual(t, { arrived: 45, approved: 9, rejected: 15, open: 21 }); // 8 by staff + 7 cancelled
-  assert.equal(t.approved + t.rejected + t.open, t.arrived);
 });
 
 test("hero tiles never count rule refusals in Татгалзсан, and a missing cancelled count adds nothing", () => {
@@ -97,10 +138,11 @@ test("hero tiles never count rule refusals in Татгалзсан, and a missin
   assert.equal(heroTiles({ arrived: 5, approved: 2, rejected: 1, cancelled: null }, 2).rejected, 1);
 });
 
-test("request split adds up to Ирсэн: AI + ажилтан + зөвшөөрөл ирээгүй + цуцалсан + шийдвэрлээгүй", () => {
+test("request split adds up to Зөвшөөрсөн + Татгалзсан + Шийдвэрлээгүй: AI + ажилтан + зөвшөөрөл ирээгүй + цуцалсан + шийдвэрлээгүй", () => {
   const split = requestSplit(FEED, FEED.totals.open);
   assert.deepEqual(split.parts.map((p) => [p.key, p.count]), [["ai", 6], ["person", 10], ["lapsed", 1], ["cancelled", 7], ["open", 21]]);
-  assert.equal(split.total, homeTiles(FEED).arrived); // 45
+  const t = heroTiles(homeTiles(FEED), FEED.totals.open);
+  assert.equal(split.total, t.approved + t.rejected + t.open); // 45
   assert.equal(split.ruleRejected, 51);
 });
 

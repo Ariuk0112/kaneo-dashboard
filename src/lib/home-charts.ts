@@ -21,9 +21,10 @@ export function todayOf(cards: StudentRequest[], now: Date) {
 export const STAFF_REJECTION_CODES = ["staff", "parent", "consent_lapsed"];
 
 /**
- * The home tiles, all from the chatbot API: requests that reached the office in the period. Rule refusals (Azaa turned
- * them down at once, no Kaneo card) are left out and counted on their own (`ruleRejected`). approved + rejected = the
- * decisions in «Хэн шийдсэн бэ?» (ai + person); arrived = approved + rejected + cancelled + open for 1m/6m.
+ * The home tiles, all from the chatbot API. Rule refusals (Azaa turned them down at once; their card goes straight to
+ * «Татгалзсан») are left out and counted on their own (`ruleRejected`). approved + rejected = the period's decisions
+ * (ai + person). arrived counts requests sent in the period, approved / rejected / cancelled those decided or
+ * cancelled in it (some sent earlier), so they need not add up to arrived.
  */
 export function homeTiles(bot: ChatbotDashboard) {
   const { arrived, resolved, rejected, cancelled } = bot.totals;
@@ -58,21 +59,40 @@ export function sumCheck(bot: ChatbotDashboard): string | null {
 }
 
 /**
- * The four home tiles as people read them: Ирсэн = Зөвшөөрсөн + Татгалзсан + Шийдвэрлээгүй. «Татгалзсан» joins the
- * staff refusals and the cancellations (both ended without approval); rule refusals stay out, as in homeTiles.
- * `open` is the backlog shown in the open list. Without the chatbot API `cancelled` is null and counts as 0.
+ * The four home tiles. «Татгалзсан» joins the staff refusals and the cancellations (both ended without approval); rule
+ * refusals stay out, as in homeTiles. `open` is the backlog shown in the open list (all of it, not the period's), so
+ * Зөвшөөрсөн + Татгалзсан + Шийдвэрлээгүй is not Ирсэн. Without the chatbot API `cancelled` is null and counts as 0.
  */
 export function heroTiles(kpi: { arrived: number; approved: number; rejected: number; cancelled: number | null }, open: number) {
   return { arrived: kpi.arrived, approved: kpi.approved, rejected: kpi.rejected + (kpi.cancelled ?? 0), open };
 }
 
+/**
+ * A type's arrivals as the «Ирсэн» tile counts them: less its rule refusals (rejected − staff_rejected). Older backends
+ * send no `staff_rejected`; then the raw count stays (rule refusals included).
+ */
+export function officeArrived(t: ChatbotDashboard["by_type"][number]) {
+  return t.staff_rejected === undefined ? t.arrived : Math.max(0, t.arrived - (t.rejected - t.staff_rejected));
+}
+
+/**
+ * «Өнөөдөр» counted like the tiles: rule refusals left out, татгалзсан = staff refusals + cancellations. Older backends
+ * send no `staff_rejected`; then the raw day stays (rule refusals in, cancellations out).
+ */
+export function officeToday({ arrived, resolved, rejected, staff_rejected, cancelled }: ChatbotDashboard["today"]) {
+  if (staff_rejected === undefined) return { arrived, resolved, rejected };
+  return { arrived: Math.max(0, arrived - (rejected - staff_rejected)), resolved, rejected: staff_rejected + (cancelled ?? 0) };
+}
+
 export type SplitPart = { key: "ai" | "person" | "lapsed" | "cancelled" | "open"; label: string; count: number };
 
 /**
- * Every request that reached the office, by how it ended: Azaa AI decided, a person decided (staff, a Kaneo card move,
- * a parent), the parent's consent never came (the system closed it: no one decided), the student cancelled, or still
- * open (`open`, the open list's total). It adds up to «Ирсэн» (Зөвшөөрсөн + Татгалзсан + Шийдвэрлээгүй). Rule refusals
- * stay out, as in homeTiles. `decided_by.auto` holds the lapsed ones too (no person), so they move out of Azaa AI.
+ * The period's decisions and cancellations plus today's backlog: Azaa AI decided, a person decided (staff, a Kaneo card
+ * move, a parent), the parent's consent never came (the system closed it: no one decided), cancelled (by the student,
+ * or by Azaa on a №10 grade that cannot improve), or still open (`open`, the open list's total). It adds up to
+ * Зөвшөөрсөн + Татгалзсан + Шийдвэрлээгүй, not to «Ирсэн»: decisions include older arrivals and the open list is
+ * all-time (an exact split needs an arrival cohort from the backend). Rule refusals stay out, as in homeTiles.
+ * `decided_by.auto` holds the lapsed ones too (no person), so they move out of Azaa AI.
  */
 export function requestSplit(bot: ChatbotDashboard, open: number): { parts: SplitPart[]; total: number; ruleRejected: number } {
   const t = homeTiles(bot);
@@ -82,7 +102,7 @@ export function requestSplit(bot: ChatbotDashboard, open: number): { parts: Spli
     { key: "ai", label: "Azaa AI шийдсэн", count: t.ai - lapsed },
     { key: "person", label: "Ажилтан шийдсэн", count: t.person },
     { key: "lapsed", label: "Зөвшөөрөл ирээгүй", count: lapsed },
-    { key: "cancelled", label: "Оюутан цуцалсан", count: t.cancelled },
+    { key: "cancelled", label: "Цуцалсан", count: t.cancelled },
     { key: "open", label: "Шийдвэрлээгүй", count: open },
   ];
   return { parts, total: parts.reduce((n, p) => n + p.count, 0), ruleRejected: t.ruleRejected };
