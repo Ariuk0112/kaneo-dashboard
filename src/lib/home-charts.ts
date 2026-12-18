@@ -84,6 +84,16 @@ export function officeToday({ arrived, resolved, rejected, staff_rejected, cance
   return { arrived: Math.max(0, arrived - (rejected - staff_rejected)), resolved, rejected: staff_rejected + (cancelled ?? 0) };
 }
 
+/**
+ * «Хаана хүлээгдэж байна»: each office with its open requests, the №10s waiting for a group apart (`groups`, shown
+ * «+N №10 групп» as on the tile) and how many of them are late (`overdue.by_office`). Null from an older backend.
+ */
+export function officeRows(bot: ChatbotDashboard) {
+  if (!bot.open_by_office) return null;
+  const late = new Map(bot.overdue.by_office.map((o) => [o.office, o.open_overdue]));
+  return bot.open_by_office.map((o) => ({ office: o.office, count: o.count - o.groups, groups: o.groups, overdue: late.get(o.office) ?? 0 }));
+}
+
 export type SplitPart = { key: "ai" | "person" | "lapsed" | "cancelled" | "open"; label: string; count: number };
 
 /**

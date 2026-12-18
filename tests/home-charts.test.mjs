@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { heroTiles, homeTiles, officeArrived, officeToday, requestSplit, sumCheck, todayOf } from "../src/lib/home-charts.ts";
+import { heroTiles, homeTiles, officeArrived, officeRows, officeToday, requestSplit, sumCheck, todayOf } from "../src/lib/home-charts.ts";
 
 /** The real 1-month answer (2026-12-05): 96 arrived, 9 approved, 59 rejected (8 by staff), 7 cancelled. */
 const FEED = JSON.parse(readFileSync(new URL("./chatbot-dashboard.fixture.json", import.meta.url), "utf8"));
@@ -153,4 +153,26 @@ test("rejects counting a lapsed consent as an Azaa AI decision, and rule refusal
   // more lapsed than Azaa AI decisions cannot be right: nothing moves, never a negative count
   const odd = requestSplit(feed({ rejection_reasons: FEED.rejection_reasons.map((r) => (r.code === "consent_lapsed" ? { ...r, count: 99 } : r)) }), 0);
   assert.ok(odd.parts.every((p) => p.count >= 0));
+});
+
+test("«Хаана хүлээгдэж байна»: each office's own count, its №10s waiting for a group apart, its late ones", () => {
+  const bot = feed({
+    open_by_office: [
+      { office: "Сургалтын алба", count: 35, groups: 21 },
+      { office: "InfoSys бүртгэл", count: 13, groups: 0 },
+      { office: "Оюутан", count: 6, groups: 0 },
+    ],
+    overdue: { ...FEED.overdue, by_office: [{ office: "Сургалтын алба", open_overdue: 2, closed_late: 0 }] },
+  });
+  assert.deepEqual(officeRows(bot), [
+    { office: "Сургалтын алба", count: 14, groups: 21, overdue: 2 },
+    { office: "InfoSys бүртгэл", count: 13, groups: 0, overdue: 0 },
+    { office: "Оюутан", count: 6, groups: 0, overdue: 0 },
+  ]);
+  // every open request is in one row: own + group = the API's count
+  assert.equal(officeRows(bot).reduce((n, o) => n + o.count + o.groups, 0), 54);
+});
+
+test("rejects the office card without the API's open_by_office (the reasons card stays)", () => {
+  assert.equal(officeRows(FEED), null);
 });

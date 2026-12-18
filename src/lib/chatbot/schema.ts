@@ -71,6 +71,8 @@ export const chatbotDashboardSchema = z.object({
   deciding_ids: z.array(z.number().int()).optional(),
   /** Of `deciding_ids`, the №10s waiting for their course's group (grade_groups); newer backends only. */
   deciding_group_ids: z.array(z.number().int()).optional(),
+  /** Every open request by who must act on it now, most first; `groups` = of them the №10s waiting for a group. Newer backends only. */
+  open_by_office: z.array(z.object({ office: z.string(), count, groups: count })).optional(),
 });
 
 export type ChatbotDashboard = z.infer<typeof chatbotDashboardSchema>;

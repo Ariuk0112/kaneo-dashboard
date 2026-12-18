@@ -24,6 +24,10 @@ test("the contract's response shape parses", () => {
   // and the №10s waiting for a group among the office's
   const grouped = chatbotDashboardSchema.parse({ ...fixture, totals: { ...totals, open_deciding_groups: 1 }, deciding_ids: [42], deciding_group_ids: [42] });
   assert.deepEqual([grouped.totals.open_deciding_groups, grouped.deciding_group_ids], [1, [42]]);
+  // and where the open ones wait
+  const offices = [{ office: "Сургалтын алба", count: 3, groups: 1 }];
+  assert.deepEqual(chatbotDashboardSchema.parse({ ...fixture, open_by_office: offices }).open_by_office, offices);
+  assert.equal(parsed.open_by_office, undefined);
 });
 
 test("accepts an explicit AI resolution breakdown without treating auto decisions as AI", () => {

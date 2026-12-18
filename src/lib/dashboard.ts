@@ -3,7 +3,7 @@ import { tz } from "@date-fns/tz";
 import { format, isAfter, startOfDay, subDays } from "date-fns";
 import { connection } from "next/server";
 import { getChatbotDashboard } from "@/lib/chatbot/client";
-import { homeTiles, officeArrived, officeToday, requestSplit, STAFF_REJECTION_CODES, sumCheck, todayOf } from "@/lib/home-charts";
+import { homeTiles, officeArrived, officeRows, officeToday, requestSplit, STAFF_REJECTION_CODES, sumCheck, todayOf } from "@/lib/home-charts";
 import { getStudentRequests } from "@/lib/kaneo/requests";
 import { openBoard } from "@/lib/open-requests";
 
@@ -66,6 +66,8 @@ export async function getDashboard(period: PeriodKey) {
       ...requests.map((r) => ({ label: r.type, value: 1 })),
       ...(bot?.by_type ?? []).map((t) => ({ label: `№${t.number} ${t.title}`, value: officeArrived(t) })),
     ]),
+    /** «Хаана хүлээгдэж байна» (officeRows); null without the API's `open_by_office`: the reasons card instead. */
+    offices: bot ? officeRows(bot) : null,
     // Counts per reason; one request can have several, so they may add up to more than `rejected`.
     rejectReasons: rank([
       ...requests.flatMap((r) => r.rejectReasons.map((label) => ({ label, value: 1 }))),
