@@ -8,7 +8,7 @@ import { AutoScroll } from "./AutoScroll";
  * PRIVACY: public office TV, so rows carry no student name or code (see OpenRow). Look: the original white card (d9ba140).
  */
 export function OpenRequests({ board }: { board: OpenBoard }) {
-  const { total, overdue, rows, unlisted } = board;
+  const { total, overdue, rows, unlisted, waiting } = board;
   const note = unlistedText(unlisted);
 
   return (
@@ -24,6 +24,12 @@ export function OpenRequests({ board }: { board: OpenBoard }) {
           total > 0 && <p className="text-[1.6em] font-semibold text-done">Хугацаа хэтэрсэн алга</p>
         )}
       </div>
+      {waiting && (waiting.approved > 0 || waiting.student > 0) && (
+        <p className="shrink-0 truncate border-b border-home-line px-[1.62em] py-[0.35em] text-[1.45em] text-home-muted">
+          Үүнээс гадна: зөвшөөрсөн, бүртгэл хүлээж буй <b className="text-home-ink">{waiting.approved}</b> · оюутныг хүлээж буй{" "}
+          <b className="text-home-ink">{waiting.student}</b>
+        </p>
+      )}
 
       {total === 0 ? (
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-[0.4em] text-[2.25em] font-semibold text-home-muted">

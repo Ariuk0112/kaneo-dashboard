@@ -22,7 +22,7 @@ export type Ranked = { label: string; value: number };
 export type Dashboard = Awaited<ReturnType<typeof getDashboard>>;
 
 export async function getDashboard(period: PeriodKey) {
-  const { requests: kaneo, fetchedAt, project, testOpenCards } = await getStudentRequests();
+  const { requests: kaneo, fetchedAt, project, testOpenIds } = await getStudentRequests();
   const status = await getChatbotDashboard(period);
   const bot = typeof status === "object" ? status : null;
   await connection(); // the rest depends on the current time, so run it per request
@@ -36,7 +36,7 @@ export async function getDashboard(period: PeriodKey) {
   const from = startOfDay(subDays(now, PERIODS[period].days - 1), ub);
   const requests = cards.filter((r) => !isAfter(from, r.createdAt));
   const tiles = bot ? homeTiles(bot) : null;
-  const open = openBoard(cards, bot, now, botCards, testOpenCards); // the current backlog, whatever the period (open-requests.ts)
+  const open = openBoard(cards, bot, now, botCards, testOpenIds); // the current backlog, whatever the period (open-requests.ts)
 
   return {
     period,
